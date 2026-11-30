@@ -134,6 +134,11 @@ Approve your account to go to production and receive real payments.
 * Un webhook tardío de rechazo ya no cancela un pedido ya pagado.
 * La sincronización de pendientes reutiliza el token de apify (caché de 10 min) y no hace login por cada orden.
 * Hotfix (SDK-1435, SDK-1434): las transacciones de producción ya no quedan como prueba ("Procesando Prueba"); el modo de prueba se interpreta con la codificación de ePayco (testMode 1 = prueba, 2 = producción); el cron de sincronización y la consulta del pedido en el admin consultan primero apiflow y después apify, y toman el modo de cada transacción y no de la última confirmación recibida.
+* SDK-1434: los pedidos de prueba y de producción se ven siempre en el listado y la búsqueda de pedidos, sin importar el modo de la última confirmación.
+* SDK-1434: un pago aprobado pasa al estado final con la primera confirmación, aunque el comprador no vuelva a la tienda (antes quedaba "En espera").
+* SDK-1434: un pago aprobado después de "Davipay Pago Cancelado" o "Davipay Pago Fallido" queda registrado como pagado (fecha de pago y nota).
+* SDK-1434: confirmaciones y retornos simultáneos del mismo pedido se procesan de a uno: el pago se registra una sola vez y el stock se descuenta una sola vez.
+* SDK-1434: si la consulta a ePayco falla en el retorno a la tienda, un pedido ya pagado va a la página de pedido recibido y no a la de pagar.
 
 = 9.0.1 =
 * Hotfix: confirmación de pago verificada contra ePayco (apiflow) con token Bearer; orden atada a la factura de ePayco; ref_payco de uso único.
