@@ -706,6 +706,11 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
             return $this->sanitize_ipn_request_value($request_data[$key], $type);
         }
 
+        private function get_retry_or_received_url($order)
+        {
+            return $order->needs_payment() ? $order->get_checkout_payment_url(true) : $order->get_checkout_order_received_url();
+        }
+
         private function log_security_event($message, array $context = array())
         {
             if (empty(self::$logger)) {
@@ -802,8 +807,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         echo 'invalid';
                         return;
                     }
-                    $redirect_url = $order->get_checkout_payment_url(true);
-                    wp_safe_redirect($redirect_url);
+                    wp_safe_redirect($this->get_retry_or_received_url($order));
                     exit;
                 }
 
@@ -857,8 +861,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     // al cliente al checkout para volver a generar el pago
                     if (empty($x_ref_payco)) {
                         if ($order instanceof WC_Order) {
-                            $redirect_url = $order->get_checkout_payment_url(true);
-                            wp_safe_redirect($redirect_url);
+                            wp_safe_redirect($this->get_retry_or_received_url($order));
                             exit;
                         }
 
