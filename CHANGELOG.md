@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **November 27, 2026** - Orders of both modes (test and production) always show in the order list and search; approved payments reach the final status on the first confirmation without the buyer returning to the store; approvals after the Davipay cancelled or failed statuses are recorded as paid (SDK-1434)
+- **November 27, 2026** - Simultaneous confirmations and returns for the same order are processed one at a time (per-order lock), so payment and stock are applied once; a failed lookup on the return page sends a paid order to the order received page instead of the pay page (SDK-1434)
+- **November 25, 2026** - Production transactions no longer marked as test ("Procesando Prueba") after the apiflow confirmation lookup; order sync cron and admin order refresh query apiflow first with apify as fallback and read test mode from each transaction (SDK-1435, SDK-1434)
+- **November 25, 2026** - Payment retry approved after rejections discounts stock once; rejections only restore stock that was discounted (SDK-1430)
+
 ### Changed
 
 - **February 12, 2026** - IP value removed from checkout session creation

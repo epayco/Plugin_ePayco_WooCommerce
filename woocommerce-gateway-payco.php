@@ -6,19 +6,21 @@
  *
  * Plugin Name: WooCommerce Davipay Gateway
  * Description: Plugin Davipay Gateway for WooCommerce.
- * Version: 9.0.1
+ * Version: 9.0.2
  * Author: Davipay
  * Author URI: https://www.davipay.com/
- * Tested up to: 6.8.3
+ * Requires at least: 5.5
+ * Tested up to: 7.1
+ * Requires PHP: 7.4
  * WC requires at least: 8.4.0
- * WC tested up to: 10.2.1
+ * WC tested up to: 11.3
  * Text Domain: woo-epayco-gateway
  * Domain Path: /languages/
  * License: GNU General Public License v3.0
  * License URI: http://www.gnu.org/licenses/gpl-3.0.html
  */
 
-define( 'EPAYCO_WOOCOMMERCE_VERSION', '9.0.1' );
+define( 'EPAYCO_WOOCOMMERCE_VERSION', '9.0.2' );
 define( 'EPAYCO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 if ( ! defined( 'EPAYCO_PLUGIN_PATH' ) ) {
 	define( 'EPAYCO_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
@@ -133,6 +135,20 @@ function epayco_update_db_check()
     EpaycoOrder::setup();
 }
 add_action('plugins_loaded', 'epayco_update_db_check');
+add_filter('woocommerce_can_reduce_order_stock', function ($can_reduce, $order) {
+    if (!$order instanceof WC_Order || $order->get_payment_method() !== 'epayco') {
+        return $can_reduce;
+    }
+
+    $settings       = get_option('woocommerce_epayco_settings', array());
+    $reduce_pending = ($settings['epayco_reduce_stock_pending'] ?? null) === 'yes';
+
+    if (!$reduce_pending && in_array($order->get_status(), array('pending', 'on-hold'), true)) {
+        return false;
+    }
+
+    return $can_reduce;
+}, 10, 2);
 function register_epayco_order_status() {
     register_post_status( 'wc-epayco-failed', array(
         'label'                     => 'Davipay Pago Fallido',
@@ -262,127 +278,69 @@ function register_epayco_order_status() {
 }
 add_action( 'plugins_loaded', 'register_epayco_order_status' );
 
+function epayco_order_statuses_by_core_status() {
+    return array(
+        'wc-cancelled'  => array(
+            'wc-epayco-cancelled' => 'Davipay Pago Cancelado',
+            'wc-epayco_cancelled' => 'Davipay Pago Cancelado Prueba',
+        ),
+        'wc-failed'     => array(
+            'wc-epayco-failed' => 'Davipay Pago Fallido',
+            'wc-epayco_failed' => 'Davipay Pago Fallido Prueba',
+        ),
+        'wc-on-hold'    => array(
+            'wc-epayco-on-hold' => 'Davipay Pago Pendiente',
+            'wc-epayco_on_hold' => 'Davipay Pago Pendiente Prueba',
+        ),
+        'wc-processing' => array(
+            'wc-epayco-processing' => 'Davipay Pago Procesando',
+            'wc-epayco_processing' => 'Davipay Pago Procesando Prueba',
+            'wc-processing_test'   => 'Procesando Prueba',
+        ),
+        'wc-completed'  => array(
+            'wc-epayco-completed' => 'Davipay Pago Completado',
+            'wc-epayco_completed' => 'Davipay Pago Completado Prueba',
+            'wc-completed_test'   => 'Completado Prueba',
+        ),
+    );
+}
+
 function add_epayco_to_order_statuses( $order_statuses ) {
+    $epayco_statuses = epayco_order_statuses_by_core_status();
     $new_order_statuses = array();
-    $epayco_order = get_option('epayco_order_status');
-    $testMode = $epayco_order == "yes" ? "true" : "false";
     foreach ( $order_statuses as $key => $status ) {
         $new_order_statuses[ $key ] = $status;
-        if ( 'wc-cancelled' === $key ) {
-            if($testMode=="true"){
-                $new_order_statuses['wc-epayco_cancelled'] = 'Davipay Pago Cancelado Prueba';
-            }else{
-                $new_order_statuses['wc-epayco-cancelled'] = 'Davipay Pago Cancelado';
-            }
-        }
-
-        if ( 'wc-failed' === $key ) {
-            if($testMode=="true"){
-                $new_order_statuses['wc-epayco_failed'] = 'Davipay Pago Fallido Prueba';
-            }else{
-                $new_order_statuses['wc-epayco-failed'] = 'Davipay Pago Fallido';
-            }
-        }
-
-        if ( 'wc-on-hold' === $key ) {
-            if($testMode=="true"){
-                $new_order_statuses['wc-epayco_on_hold'] = 'Davipay Pago Pendiente Prueba';
-            }else{
-                $new_order_statuses['wc-epayco-on-hold'] = 'Davipay Pago Pendiente';
-            }
-        }
-
-        if ( 'wc-processing' === $key ) {
-            if($testMode=="true"){
-                $new_order_statuses['wc-epayco_processing'] = 'Davipay Pago Procesando Prueba';
-            }else{
-                $new_order_statuses['wc-epayco-processing'] = 'Davipay Pago Procesando';
-            }
-        }else {
-            if($testMode=="true"){
-                $new_order_statuses['wc-processing_test'] = 'Procesando Prueba';
-            }else{
-                $new_order_statuses['wc-processing'] = 'Procesando';
-            }
-        }
-
-        if ( 'wc-completed' === $key ) {
-            if($testMode=="true"){
-                $new_order_statuses['wc-epayco_completed'] = 'Davipay Pago Completado Prueba';
-            }else{
-                $new_order_statuses['wc-epayco-completed'] = 'Davipay Pago Completado';
-            }
-        }else{
-            if($testMode=="true"){
-                $new_order_statuses['wc-completed_test'] = 'Completado Prueba';
-            }else{
-                $new_order_statuses['wc-completed'] = 'Completado';
-            }
+        if ( isset( $epayco_statuses[ $key ] ) ) {
+            $new_order_statuses = array_merge( $new_order_statuses, $epayco_statuses[ $key ] );
         }
     }
     return $new_order_statuses;
 }
 add_filter( 'wc_order_statuses', 'add_epayco_to_order_statuses' );
 
-function styling_admin_order_list() {
-    global $pagenow, $post;
-    //if( $pagenow != 'edit.php') return; // Exit
-    //if( get_post_type($post->ID) != 'shop_order' ) return; // Exit
-    // HERE we set your custom status
-    $epayco_order = get_option('epayco_order_status');
-    $testMode = $epayco_order == "yes" ? "true" : "false";
-    if($testMode=="true"){
-        $order_status_failed = 'epayco_failed';
-        $order_status_on_hold = 'epayco_on_hold';
-        $order_status_processing = 'epayco_processing';
-        $order_status_processing_ = 'processing_test';
-        $order_status_completed = 'epayco_completed';
-        $order_status_cancelled = 'epayco_cancelled';
-        $order_status_completed_ = 'completed_test';
-
-    }else{
-        $order_status_failed = 'epayco-failed';
-        $order_status_on_hold = 'epayco-on-hold';
-        $order_status_processing = 'epayco-processing';
-        $order_status_processing_ = 'processing';
-        $order_status_completed = 'epayco-completed';
-        $order_status_cancelled = 'epayco-cancelled';
-        $order_status_completed_ = 'completed';
+function epayco_valid_statuses_for_payment_complete( $statuses, $order ) {
+    if ( ! $order instanceof WC_Order || $order->get_payment_method() !== 'epayco' ) {
+        return $statuses;
     }
-    ?>
+    return array_merge( $statuses, array( 'epayco-cancelled', 'epayco_cancelled', 'epayco-failed', 'epayco_failed' ) );
+}
+add_filter( 'woocommerce_valid_order_statuses_for_payment_complete', 'epayco_valid_statuses_for_payment_complete', 10, 2 );
 
-    <style>
-        .order-status.status-<?php esc_html_e( $order_status_failed, 'woo-epayco-gateway' );  ?> {
-            background: #eba3a3;
-            color: #761919;
-        }
-        .order-status.status-<?php esc_html_e( $order_status_on_hold, 'woo-epayco-gateway' ); ?> {
-            background: #f8dda7;
-            color: #94660c;
-        }
-        .order-status.status-<?php esc_html_e( $order_status_processing, 'woo-epayco-gateway' ); ?> {
-            background: #c8d7e1;
-            color: #2e4453;
-        }
-        .order-status.status-<?php esc_html_e( $order_status_processing_, 'woo-epayco-gateway' ); ?> {
-            background: #c8d7e1;
-            color: #2e4453;
-        }
-        .order-status.status-<?php esc_html_e( $order_status_completed, 'woo-epayco-gateway' ); ?> {
-            background: #d7f8a7;
-            color: #0c942b;
-        }
-        .order-status.status-<?php esc_html_e( $order_status_completed_, 'woo-epayco-gateway' ); ?> {
-            background: #d7f8a7;
-            color: #0c942b;
-        }
-        .order-status.status-<?php esc_html_e( $order_status_cancelled, 'woo-epayco-gateway' ); ?> {
-            background: #eba3a3;
-            color: #761919;
-        }
-    </style>
-
-    <?php
+function styling_admin_order_list() {
+    $palette = array(
+        'failed'     => array( '#eba3a3', '#761919', array( 'epayco-failed', 'epayco_failed', 'epayco-cancelled', 'epayco_cancelled' ) ),
+        'on_hold'    => array( '#f8dda7', '#94660c', array( 'epayco-on-hold', 'epayco_on_hold' ) ),
+        'processing' => array( '#c8d7e1', '#2e4453', array( 'epayco-processing', 'epayco_processing', 'processing_test' ) ),
+        'completed'  => array( '#d7f8a7', '#0c942b', array( 'epayco-completed', 'epayco_completed', 'completed_test' ) ),
+    );
+    echo '<style>';
+    foreach ( $palette as $colors ) {
+        $selectors = array_map( static function ( $status ) {
+            return '.order-status.status-' . sanitize_html_class( $status );
+        }, $colors[2] );
+        echo esc_html( implode( ', ', $selectors ) ) . ' { background: ' . esc_html( $colors[0] ) . '; color: ' . esc_html( $colors[1] ) . '; }';
+    }
+    echo '</style>';
 }
 add_action('admin_head', 'styling_admin_order_list' );
 
@@ -472,27 +430,26 @@ function epayco_cron_job_deactivation() {
 register_deactivation_hook(__FILE__, 'epayco_cron_job_deactivation');
 
 function payco_shop_order($postOrOrderObject) {
-    $order = ($postOrOrderObject instanceof WP_Post) ? wc_get_order($postOrOrderObject->ID) : $postOrOrderObject;
     try {
+        $order = ($postOrOrderObject instanceof WP_Post) ? wc_get_order($postOrOrderObject->ID) : $postOrOrderObject;
+        if (!$order instanceof WC_Order) {
+            return false;
+        }
         $logger = new WC_Logger();
-        $paymentsIds   = explode(',', $order->get_meta(WC_Gateway_Epayco::PAYMENTS_IDS, true));
+        $paymentsIds   = explode(',', (string) $order->get_meta(WC_Gateway_Epayco::PAYMENTS_IDS, true));
         $lastPaymentId = trim(end($paymentsIds));
         $orderStatus = $order->get_status();
         $logger->add('Davipay_shop_order', $lastPaymentId);
         if (!$lastPaymentId) {
             return false;
         }
-        if($orderStatus == 'pending' || $orderStatus == 'on-hold'){
+        if (in_array($orderStatus, ['pending', 'on-hold'], true)) {
             $epayco = new WC_Gateway_Epayco();
-            $token = $epayco->epyacoBerarToken();
-            if($token && !isset($token['error'])){
-                $path = "payment/transaction";
-                $data = [ "referencePayco" => $paymentsIds[0]];
-                $epayco_status = $epayco->getEpaycoStatusOrder($path,$data, $token);
-                if ($epayco_status['success']) {
-                    if (isset($epayco_status['data']) && is_array($epayco_status['data'])) {
-                        $epayco->epaycoUploadOrderStatus($epayco_status);
-                    }
+            $token  = $epayco->getApifyToken();
+            if ($token && !isset($token['error'])) {
+                $epayco_status = $epayco->getTransactionStatus($lastPaymentId, $token);
+                if (!empty($epayco_status['success']) && isset($epayco_status['data']) && is_array($epayco_status['data'])) {
+                    $epayco->epaycoUploadOrderStatus($epayco_status);
                 }
             }
         }
