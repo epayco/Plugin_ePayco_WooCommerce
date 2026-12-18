@@ -21,7 +21,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
     public const PENDING_SYNC_BATCH_SIZE = 20;
     public const APIFY_TOKEN_TRANSIENT = 'davipay_apify_token';
     public const APIFY_TOKEN_TTL = 600;
-    public const APIFLOW_TRANSACTIONS_URL = 'https://apiflow.epayco.co/payment/api/v1/transactions/';
+    public const APIFLOW_TRANSACTIONS_URL = 'https://apiflow.epayco.io/payment/api/v1/transactions/';
     protected $apifyStatusCode = 0;
     /**
      * Constructor for the gateway.
