@@ -4,7 +4,48 @@ if (! defined('ABSPATH')) {
 }
 class Epayco_Transaction_Handler {
 
+    const ORDER_LOCK_TIMEOUT = 20;
+
     public static function handle_transaction($order, $data, $settings) {
+        $order_id = $order->get_id();
+        $locked = self::acquire_order_lock($order_id);
+        try {
+            self::process_transaction(self::fresh_order($order), $data, $settings);
+        } finally {
+            if ($locked) {
+                self::release_order_lock($order_id);
+            }
+        }
+    }
+
+    private static function order_lock_name($order_id) {
+        global $wpdb;
+        return $wpdb->prefix . 'davipay_order_' . absint($order_id);
+    }
+
+    private static function acquire_order_lock($order_id) {
+        global $wpdb;
+        $acquired = '1' === (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', self::order_lock_name($order_id), self::ORDER_LOCK_TIMEOUT));
+        if (!$acquired) {
+            wc_get_logger()->notice("Davipay order lock not acquired for order {$order_id}", array('source' => 'epayco'));
+        }
+        return $acquired;
+    }
+
+    private static function release_order_lock($order_id) {
+        global $wpdb;
+        $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::order_lock_name($order_id)));
+    }
+
+    private static function fresh_order($order) {
+        if (function_exists('wp_cache_flush_runtime')) {
+            wp_cache_flush_runtime();
+        }
+        $fresh = wc_get_order($order->get_id());
+        return $fresh ? $fresh : $order;
+    }
+
+    private static function process_transaction($order, $data, $settings) {
         $order_id = $order->get_id();
         $current_state = $order->get_status();
         $modo = $settings['test_mode'] === "true" ? "pruebas" : "Producción";
@@ -87,18 +128,6 @@ class Epayco_Transaction_Handler {
     private static function handle_approved($order, $order_id, $current_state, $settings, $estado_final_exitoso, $franchise) {
     $logger = new WC_Logger();
     try {
-        $reduce_pending = ($settings['reduce_stock_pending'] ?? 'yes') === 'yes';
-
-        if ($current_state === 'pending') {
-            // Aprobado pero a la espera de confirmación: solo descuenta si la opción lo pide.
-            $order->update_status('on-hold');
-            $order->save();
-            if ($reduce_pending) {
-                self::reduce_stock($order_id);
-            }
-            return;
-        }
-
         if (!in_array($current_state, self::success_states(), true)) {
             $ref = $order->get_meta('refDavipay') ?: $order->get_meta('refPayco');
             $order->payment_complete($ref);

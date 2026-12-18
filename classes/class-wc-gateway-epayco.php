@@ -21,6 +21,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
     public const PENDING_SYNC_BATCH_SIZE = 20;
     public const APIFY_TOKEN_TRANSIENT = 'davipay_apify_token';
     public const APIFY_TOKEN_TTL = 600;
+    public const APIFLOW_TRANSACTIONS_URL = 'https://apiflow.epayco.io/payment/api/v1/transactions/';
     protected $apifyStatusCode = 0;
     /**
      * Constructor for the gateway.
@@ -705,6 +706,11 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
             return $this->sanitize_ipn_request_value($request_data[$key], $type);
         }
 
+        private function get_retry_or_received_url($order)
+        {
+            return $order->needs_payment() ? $order->get_checkout_payment_url(true) : $order->get_checkout_order_received_url();
+        }
+
         private function log_security_event($message, array $context = array())
         {
             if (empty(self::$logger)) {
@@ -801,8 +807,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         echo 'invalid';
                         return;
                     }
-                    $redirect_url = $order->get_checkout_payment_url(true);
-                    wp_safe_redirect($redirect_url);
+                    wp_safe_redirect($this->get_retry_or_received_url($order));
                     exit;
                 }
 
@@ -856,8 +861,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     // al cliente al checkout para volver a generar el pago
                     if (empty($x_ref_payco)) {
                         if ($order instanceof WC_Order) {
-                            $redirect_url = $order->get_checkout_payment_url(true);
-                            wp_safe_redirect($redirect_url);
+                            wp_safe_redirect($this->get_retry_or_received_url($order));
                             exit;
                         }
 
@@ -989,9 +993,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
 
 
                 if (isset($_REQUEST['confirmation'])) {
-                    http_response_code(200);
-                    echo json_encode(['success' => false, 'message' => $x_cod_transaction_state]);
-                    exit();
+                    wp_send_json(array('success' => false, 'message' => (int) $x_cod_transaction_state), 200);
                 } else {
                     if ($this->get_option('epayco_url_response') == 0) {
                         $redirect_url = $order->get_checkout_order_received_url();
@@ -1028,28 +1030,8 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         {
             $tokenResponse = $this->epyacoBerarToken();
             $bearerToken = ($tokenResponse && isset($tokenResponse['token'])) ? $tokenResponse['token'] : '';
-            $response = wp_remote_get(
-                'https://apiflow.epayco.io/payment/api/v1/transactions/' . rawurlencode($refPayco),
-                array(
-                    'timeout' => 15,
-                    'headers' => array(
-                        'Authorization' => 'Bearer ' . $bearerToken,
-                        'Content-Type'  => 'application/json',
-                        'Accept'        => 'application/json'
-                    )
-                )
-            );
-     
-            if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
-                self::$logger->add($this->id, 'Davipay transaction lookup failed for ref_payco ' . $refPayco);
-                return false;
-            }
-   
-            $body = json_decode(wp_remote_retrieve_body($response), true);
-            $data = is_array($body) && !empty($body['success']) && isset($body['data']) ? $body['data'] : null;
-
-            if (!is_array($data) || !isset($data['status'], self::APIFLOW_STATE_CODES[$data['status']])) {
-                self::$logger->add($this->id, 'Davipay transaction lookup returned no usable state for ref_payco ' . $refPayco);
+            $data = $this->requestApiflowTransaction($refPayco, $bearerToken);
+            if (false === $data) {
                 return false;
             }
 
@@ -1059,13 +1041,80 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 'x_amount' => $data['amount'] ?? 0,
                 'x_currency_code' => (string) ($data['currency'] ?? ''),
                 'x_cod_transaction_state' => self::APIFLOW_STATE_CODES[$data['status']],
-                'x_test_request' => !empty($data['testMode']) ? 'TRUE' : 'FALSE',
+                'x_test_request' => $this->toTestRequestFlag($data['testMode'] ?? null),
                 'x_approval_code' => (string) ($data['authorization'] ?? ''),
                 'x_franchise' => (string) ($data['franchise'] ?? ''),
                 'x_fecha_transaccion' => (string) ($data['date'] ?? ''),
                 'x_extra1' => (string) ($data['extras']['extra1'] ?? ''),
                 'x_id_invoice' => (string) ($data['invoice'] ?? ''),
             );
+        }
+
+        public function getTransactionStatus($refPayco, $token)
+        {
+            $data = $token ? $this->requestApiflowTransaction($refPayco, $token['token']) : false;
+            if (false === $data) {
+                return $this->getEpaycoStatusOrder('payment/transaction', array('referencePayco' => $refPayco), $token);
+            }
+
+            return array(
+                'success' => true,
+                'data' => array(
+                    'transaction' => array(
+                        'extra1' => (string) ($data['invoice'] ?? ''),
+                        'status' => $data['status'],
+                        'codeResponse' => self::APIFLOW_STATE_CODES[$data['status']],
+                        'refPayco' => (string) ($data['refPayco'] ?? ''),
+                        'date' => (string) ($data['date'] ?? ''),
+                        'bank' => (string) ($data['franchise'] ?? ''),
+                        'autorizacion' => (string) ($data['authorization'] ?? ''),
+                        'testMode' => $data['testMode'] ?? null,
+                    ),
+                ),
+            );
+        }
+
+        private function requestApiflowTransaction($refPayco, $bearerToken)
+        {
+            $response = wp_remote_get(
+                self::APIFLOW_TRANSACTIONS_URL . rawurlencode($refPayco),
+                array(
+                    'timeout' => 15,
+                    'headers' => array(
+                        'Authorization' => 'Bearer ' . $bearerToken,
+                        'Content-Type'  => 'application/json',
+                        'Accept'        => 'application/json'
+                    )
+                )
+            );
+
+            if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
+                self::$logger->add($this->id, 'Davipay transaction lookup failed for ref_payco ' . $refPayco);
+                return false;
+            }
+
+            $body = json_decode(wp_remote_retrieve_body($response), true);
+            $data = is_array($body) && !empty($body['success']) && isset($body['data']) ? $body['data'] : null;
+
+            if (!is_array($data) || !isset($data['status'], self::APIFLOW_STATE_CODES[$data['status']])) {
+                self::$logger->add($this->id, 'Davipay transaction lookup returned no usable state for ref_payco ' . $refPayco);
+                return false;
+            }
+
+            return $data;
+        }
+
+        private function toTestRequestFlag($testMode)
+        {
+            if (true === $testMode || 1 === $testMode) {
+                return 'TRUE';
+            }
+
+            if (! is_string($testMode)) {
+                return 'FALSE';
+            }
+
+            return in_array(strtolower(trim($testMode)), array('1', 'true', 'yes'), true) ? 'TRUE' : 'FALSE';
         }
 
         public function getRefPayco($refPayco)
@@ -1113,7 +1162,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         $x_amount = $validationData['amount'];
                         $x_currency_code = $validationData['currency'];
                         $x_franchise = $validationData['franchise'];
-                        $x_test_request = $validationData['testMode'];
+                        $x_test_request = $this->toTestRequestFlag($validationData['testMode'] ?? null);
                         $x_fecha_transaccion = $validationData['date'];
                         $x_approval_code = $validationData['autorizacion'];
                     } else {
@@ -1201,33 +1250,81 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         {
             $username = sanitize_text_field($validationData['epayco_publickey']);
             $password = sanitize_text_field($validationData['epayco_privatey']);
+
+            if ('' === $username || '' === $password) {
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                ));
+            }
+
             $response = wp_remote_post('https://eks-apify-service.epayco.io/login', array(
                 'headers' => array(
                     'Authorization' => 'Basic ' . base64_encode($username . ':' . $password),
+                    'Accept' => 'application/json',
                 ),
+                'timeout' => 15,
             ));
-            $data = json_decode(wp_remote_retrieve_body($response));
-            if ($data->token) {
-                $response = wp_remote_get("https://eks-rest-pagos-service.epayco.io/restpagos/validarllaves?public_key=" . trim($username));
 
-                if (is_wp_error($response)) {
-                    error_log('Davipay validation: ' . $response->get_error_message());
-                    if (class_exists('WC_Logger')) {
-                        $logger = wc_get_logger();
-                        $logger->info("checkout_error" . $response->get_error_message());
-                    }
-                    return wp_send_json("{success:false}");
-                }
-
-                $body = wp_remote_retrieve_body($response);
-                return wp_send_json($body);
-            } else {
+            if (is_wp_error($response)) {
                 if (class_exists('WC_Logger')) {
-                    $logger = wc_get_logger();
-                    $logger->info("checkout_error" . json_encode($data));
+                    wc_get_logger()->info('Davipay key validation: connection error', array('source' => $this->id));
                 }
-                return wp_send_json("{success:false}");
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                    'connection_error' => true,
+                ));
             }
+
+            $status_code = (int) wp_remote_retrieve_response_code($response);
+            $body = json_decode(wp_remote_retrieve_body($response), true);
+
+            if (200 !== $status_code || !is_array($body)) {
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                    'connection_error' => true,
+                ));
+            }
+
+            if (empty($body['token']) || !is_string($body['token'])) {
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                ));
+            }
+
+            $payload = $this->decodeApifyTokenPayload($body['token']);
+            $inactive = isset($payload['ina']) && 1 === (int) $payload['ina'];
+            $restricted = isset($payload['res']) && 1 === (int) $payload['res'];
+
+            return wp_send_json(array(
+                'success' => true,
+                'comercio_estado' => !$inactive,
+                'comercio_restringido' => $restricted,
+            ));
+        }
+
+        private function decodeApifyTokenPayload($token)
+        {
+            $parts = explode('.', $token);
+            if (3 !== count($parts) || '' === $parts[1]) {
+                return array();
+            }
+
+            $encoded = strtr($parts[1], '-_', '+/');
+            $padding = strlen($encoded) % 4;
+            if (0 < $padding) {
+                $encoded .= str_repeat('=', 4 - $padding);
+            }
+
+            $payload = json_decode(base64_decode($encoded), true);
+            return is_array($payload) ? $payload : array();
         }
 
         function string_sanitize($string, $force_lowercase = true, $anal = false)
@@ -1284,9 +1381,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     $token = $this->getApifyToken();
                     if ($token) {
                         foreach ($ref_payco_list as $ref_payco) {
-                            $path = "payment/transaction";
-                            $data = ["referencePayco" => $ref_payco];
-                            $epayco_status = $this->getEpaycoStatusOrder($path, $data, $token);
+                            $epayco_status = $this->getTransactionStatus($ref_payco, $token);
                             if ($epayco_status['success']) {
                                 if (isset($epayco_status['data']) && is_array($epayco_status['data'])) {
                                     $this->epaycoUploadOrderStatus($epayco_status);
@@ -1338,9 +1433,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                                         $order->save();
                                     }
                                 }
-                                $path = "payment/transaction";
-                                $data = ["referencePayco" => $refPayco];
-                                $epayco_status = $this->getEpaycoStatusOrder($path, $data, $token);
+                                $epayco_status = $this->getTransactionStatus($refPayco, $token);
                                 if ($epayco_status['success']) {
                                     if (isset($epayco_status['data']) && is_array($epayco_status['data'])) {
                                         $this->epaycoUploadOrderStatus($epayco_status);
@@ -1427,7 +1520,10 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
             $x_franchise = isset($epayco_status['data']['transaction']['bank']) ? $epayco_status['data']['transaction']['bank'] : null;
             $x_approval_code = isset($epayco_status['data']['transaction']['autorizacion']) ? $epayco_status['data']['transaction']['autorizacion'] : null;
             $x_cod_transaction_state =  isset($epayco_status['data']['transaction']['codeResponse']) ? $epayco_status['data']['transaction']['codeResponse'] : $this->get_epayco_estado_codigo_detallado($ePaycoStatus);
-            $isTestMode = get_option('epayco_order_status') == "yes" ? "true" : "false";
+            $transactionTestMode = $epayco_status['data']['transaction']['testMode'] ?? null;
+            $isTestMode = null === $transactionTestMode
+                ? (get_option('epayco_order_status') == "yes" ? "true" : "false")
+                : ('TRUE' === $this->toTestRequestFlag($transactionTestMode) ? "true" : "false");
             if ($order_id) {
                 $order = wc_get_order($order_id);
                 if ($order) {

@@ -5,6 +5,8 @@
 ** Se recomienda emplear la última versión disponible. **
 
 ## Versiones
+* [davipay plugin WooCommerce v9.0.2](https://github.com/epayco/Plugin_ePayco_WooCommerce/releases/tag/v9.0.2).
+* [davipay plugin WooCommerce v9.0.1](https://github.com/epayco/Plugin_ePayco_WooCommerce/releases/tag/v9.0.1).
 * [davipay plugin WooCommerce v9.0.0](https://github.com/epayco/Plugin_ePayco_WooCommerce/releases/tag/v9.0.0).
 * [davipay plugin WooCommerce v8.4.8](https://github.com/epayco/Plugin_ePayco_WooCommerce/releases/tag/v8.4.8).
 * [davipay plugin WooCommerce v8.4.7](https://github.com/epayco/Plugin_ePayco_WooCommerce/releases/tag/v8.4.7).
