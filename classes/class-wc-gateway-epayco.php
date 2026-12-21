@@ -346,6 +346,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
             $redirect_url = get_site_url() . "/";
             $redirect_url = add_query_arg('wc-api', get_class($this), $redirect_url);
             $redirect_url = add_query_arg('order_id', $order_id, $redirect_url);
+            $response_url = add_query_arg('key', $order->get_order_key(), $redirect_url);
             $myIp = $this->getCustomerIp();
             $lang = $this->settings['epayco_lang'] == 1 ? "es" : "en";
             if ($this->get_option('epayco_url_confirmation') == 0) {
@@ -382,7 +383,8 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 "country" => $basedCountry,
                 "lang" => $lang,
                 "confirmation" => $confirm_url,
-                "response" => $redirect_url,
+                "response" => $response_url,
+                //  "response" => $redirect_url,
                 "billing" => [
                     "name" => $name_billing,
                     "address" => $address_billing,
@@ -768,6 +770,29 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 }
 
                 $isConfirmation = 1 === absint($this->get_ipn_request_value($request_data, 'confirmation', 0, 'int'));
+                if ($order->get_payment_method() !== $this->id) {
+                    $this->log_security_event('Davipay callback rejected: order uses a different payment method.', array(
+                        'order_id' => $order_id,
+                    ));
+                    status_header(400);
+                    echo 'invalid';
+                    return;
+                }
+
+                $has_valid_order_key = false;
+                if (! $isConfirmation && array_key_exists('key', $request_data)) {
+                    $order_key = $this->get_ipn_request_value($request_data, 'key', '');
+                    if (! is_string($order_key) || '' === $order_key || ! hash_equals((string) $order->get_order_key(), $order_key)) {
+                        $this->log_security_event('Davipay return rejected: missing or invalid order key.', array(
+                            'order_id' => $order_id,
+                        ));
+                        status_header(400);
+                        echo 'invalid';
+                        return;
+                    }
+                    $has_valid_order_key = true;
+                }
+
                 $ref_payco = $this->get_ipn_request_value($request_data, 'ref_payco', '');
                 $x_signature = $this->get_ipn_request_value($request_data, 'x_signature', '');
                 $x_cod_transaction_state = $this->get_ipn_request_value($request_data, 'x_cod_transaction_state', 0, 'int');
@@ -802,13 +827,9 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
      
                 if (!$jsonData) {
                     $this->log_security_event('Davipay callback rejected: payment failed or was cancelled.' . $jsonData);
-                    if ($isConfirmation) {
-                        status_header(400);
-                        echo 'invalid';
-                        return;
-                    }
-                    wp_safe_redirect($this->get_retry_or_received_url($order));
-                    exit;
+                    status_header(400);
+                    echo 'invalid';
+                    return;
                 }
 
                 $validationData = $jsonData;
@@ -851,26 +872,14 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         'x_ref_payco' => $x_ref_payco,
                     ));
 
-                    if ($isConfirmation) {
-                        status_header(400);
-                        echo 'invalid';
-                        return;
+                    if (! $isConfirmation && empty($x_ref_payco) && $has_valid_order_key) {
+                        wp_safe_redirect($this->get_retry_or_received_url($order));
+                        exit;
                     }
 
-                    // Si no existe la ref Davipay, o la orden no es una instancia de woocomerce, se redirige nuevamente
-                    // al cliente al checkout para volver a generar el pago
-                    if (empty($x_ref_payco)) {
-                        if ($order instanceof WC_Order) {
-                            wp_safe_redirect($this->get_retry_or_received_url($order));
-                            exit;
-                        }
-
-                        status_header(400);
-                        echo 'invalid';
-                        return;
-                    }
-
-                    return false;
+                    status_header(400);
+                    echo 'invalid';
+                    return;
                 }
 
                 if ($isConfirmation && ($posted_transaction_state !== $x_cod_transaction_state || ! hash_equals($posted_signature, trim($x_signature)))) {
@@ -992,7 +1001,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 }
 
 
-                if (isset($_REQUEST['confirmation'])) {
+                if ($isConfirmation) {
                     wp_send_json(array('success' => false, 'message' => (int) $x_cod_transaction_state), 200);
                 } else {
                     if ($this->get_option('epayco_url_response') == 0) {
@@ -1018,7 +1027,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     $redirect_url = add_query_arg($arguments, $redirect_url);
                 }
 
-                wp_redirect($redirect_url);
+                wp_safe_redirect($redirect_url);
             } catch (\Exception $ex) {
                 $error_message = "successful_request got error: {$ex->getMessage()}";
                 self::$logger->add($this->id, $error_message);
@@ -1158,6 +1167,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         $x_ref_payco = $validationData['refPayco'];
                         $x_transaction_id = $validationData['transactionId'];
                         $x_id_invoice = trim($validationData['transactionId']);
+                        // $x_id_invoice = trim((string) $validationData['extra1']);
                         $x_signature = trim($validationData['signature']);
                         $x_amount = $validationData['amount'];
                         $x_currency_code = $validationData['currency'];
@@ -1478,7 +1488,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 : ('TRUE' === $this->toTestRequestFlag($transactionTestMode) ? "true" : "false");
             if ($order_id) {
                 $order = wc_get_order($order_id);
-                if ($order) {
+                if ($order instanceof WC_Order && $order->get_payment_method() === $this->id) {
                     Epayco_Transaction_Handler::handle_transaction($order, [
                         'x_cod_transaction_state' => $x_cod_transaction_state,
                         'x_ref_payco'             => $x_ref_payco,
