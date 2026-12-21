@@ -17,7 +17,7 @@ The official Davipay plugin enables seamless payment processing for your online 
 
 Installation is **straightforward and requires no technical expertise**, so you can start selling immediately.
 
-== Method Payments ==
+== Payment Methods ==
 
 Davipay accepts Visa, MasterCard, American Express, Diners Club, SEPA, PSE (Bank Transfer), Cash (Efecty, Gana, Punto Red, Red Servi, Su Red, Paga todo, Acertemos, Gana Gana, Su Chance, Jer, La Perla), Daviplata, PayPal, SafetyPay, Davipuntos, Puntos Colombia (Coming soon) and more directly on your store with the Davipay plugin for WooCommerce, allowing payments for mobile and desktop. Also, Davipay supports 3D-Secure v 2.2.
 
@@ -31,7 +31,7 @@ Davipay accepts Visa, MasterCard, American Express, Diners Club, SEPA, PSE (Bank
 * **Davipay customers can use their stored cards** for quick and easy checkout without re-entering card details.
 * Focus on selling while **we handle security with our advanced fraud prevention and analysis tools.**
 
-== Sell more with the paid market ==
+== Sell more with our payment platform ==
 
 **[Leave your details](https://davipay.com/contacto/)** to talk to our team of experts (currently available only for Colombia).
 
@@ -60,7 +60,7 @@ In the search field, type "Davipay plugin for Woocommerce" and hit Search Plugin
 
 = Manual Installation =
 
-1. Download the [zip](https://github.com/epayco/Plugin_ePayco_WooCommerce?tab=readme-ov-file#requisitos) or from the [WordPress Module Directory](https://wordpress.org/plugins/davipay-gateway/).
+1. Download the [zip](https://github.com/epayco/Plugin_ePayco_WooCommerce?tab=readme-ov-file#requirements) or from the [WordPress Module Directory](https://wordpress.org/plugins/davipay-gateway/).
 2. Go to the "Plugins" module and click on "Upload Plugin".
 3. Upload the file, install, and activate the plugin.
 
@@ -88,21 +88,21 @@ Approve your account to go to production and receive real payments.
 
 == Changelog ==
 = 9.0.2 =
-* Compatibilidad verificada con WordPress 7.1 y WooCommerce 11.3.
-* SDK-1430: un reintento de pago que pasa a Aceptado después de rechazos ahora descuenta el stock una sola vez (reducción nativa de WooCommerce, idempotente).
-* Un rechazo posterior restaura el stock solo si estaba descontado; los rechazos sucesivos no alteran el inventario.
-* Un webhook tardío de rechazo ya no cancela un pedido ya pagado.
-* La sincronización de pendientes reutiliza el token de apify (caché de 10 min) y no hace login por cada orden.
-* Hotfix (SDK-1435, SDK-1434): las transacciones de producción ya no quedan como prueba ("Procesando Prueba"); el modo de prueba se interpreta con la codificación de ePayco (testMode 1 = prueba, 2 = producción); el cron de sincronización y la consulta del pedido en el admin consultan primero apiflow y después apify, y toman el modo de cada transacción y no de la última confirmación recibida.
-* SDK-1434: los pedidos de prueba y de producción se ven siempre en el listado y la búsqueda de pedidos, sin importar el modo de la última confirmación.
-* SDK-1434: un pago aprobado pasa al estado final con la primera confirmación, aunque el comprador no vuelva a la tienda (antes quedaba "En espera").
-* SDK-1434: un pago aprobado después de "Davipay Pago Cancelado" o "Davipay Pago Fallido" queda registrado como pagado (fecha de pago y nota).
-* SDK-1434: confirmaciones y retornos simultáneos del mismo pedido se procesan de a uno: el pago se registra una sola vez y el stock se descuenta una sola vez.
-* SDK-1434: si la consulta a ePayco falla en el retorno a la tienda, un pedido ya pagado va a la página de pedido recibido y no a la de pagar.
+* Compatibility verified with WordPress 7.1 and WooCommerce 11.3.
+* SDK-1430: a payment retry that becomes Accepted after previous declines now reduces stock only once (using WooCommerce's native, idempotent stock reduction).
+* A subsequent decline restores stock only if it had been reduced; subsequent declines do not change inventory.
+* A delayed decline webhook no longer cancels an order that has already been paid.
+* Pending order synchronization reuses the apify token (10-minute cache) and no longer logs in for every order.
+* Hotfix (SDK-1435, SDK-1434): production transactions are no longer marked as tests ("Processing Test"); test mode is interpreted using ePayco's encoding (testMode 1 = test, 2 = production); the synchronization cron and the admin order lookup query apiflow first and then apify, and use each transaction's mode rather than the mode from the latest confirmation received.
+* SDK-1434: test and production orders always appear in the order list and search, regardless of the mode of the latest confirmation.
+* SDK-1434: an approved payment reaches its final status with the first confirmation, even if the buyer does not return to the store (it previously remained "On hold").
+* SDK-1434: a payment approved after "Davipay Payment Cancelled" or "Davipay Payment Failed" is recorded as paid (payment date and note).
+* SDK-1434: simultaneous confirmations and returns for the same order are processed one at a time: the payment is recorded once and stock is reduced once.
+* SDK-1434: if the ePayco lookup fails when the buyer returns to the store, an already-paid order is sent to the order-received page instead of the payment page.
 
 = 9.0.1 =
-* Hotfix: confirmación de pago verificada contra ePayco (apiflow) con token Bearer; orden atada a la factura de ePayco; ref_payco de uso único.
-* Sincronización de órdenes por cron: un login por corrida con token reutilizado y lotes de 20 pendientes.
+* Hotfix: payment confirmation verified against ePayco (apiflow) with a Bearer token; order linked to the ePayco invoice; single-use ref_payco.
+* Cron order synchronization: one login per run with a reused token and batches of 20 pending orders.
 
 = 8.4.7 =
 * Security hardening for the public callback: strict validation of required parameters, signature verification before processing, and safe prepared queries for the plugin table.

@@ -1166,8 +1166,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         $ref_payco = $refPayco;
                         $x_ref_payco = $validationData['refPayco'];
                         $x_transaction_id = $validationData['transactionId'];
-                        $x_id_invoice = trim($validationData['transactionId']);
-                        // $x_id_invoice = trim((string) $validationData['extra1']);
+                        $x_id_invoice = trim((string) $validationData['extra1']);
                         $x_signature = trim($validationData['signature']);
                         $x_amount = $validationData['amount'];
                         $x_currency_code = $validationData['currency'];
