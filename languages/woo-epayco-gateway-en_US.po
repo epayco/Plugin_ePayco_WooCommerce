@@ -155,7 +155,7 @@ msgstr "<span class=\"epayco-required\">P_KEY</span>"
 
 #: classes/class-wc-gateway-epayco.php:236
 msgid ""
-"LLave para firmar la información enviada y recibida de Davipay. Lo puede "
+"Llave para firmar la información enviada y recibida de Davipay. Lo puede "
 "encontrar en su panel de clientes en la opción configuración"
 msgstr ""
 "Key to sign the information sent and received from Davipay. You can find it "
@@ -168,7 +168,7 @@ msgstr "<span class=\"epayco-required\">PUBLIC_KEY</span>"
 #: classes/class-wc-gateway-epayco.php:244
 #: classes/class-wc-gateway-epayco.php:252
 msgid ""
-"LLave para autenticar y consumir los servicios de Davipay, Proporcionado en "
+"Llave para autenticar y consumir los servicios de Davipay, Proporcionado en "
 "su panel de clientes en la opción configuración"
 msgstr ""
 "Key to authenticate and consume Davipay services, Provided in your customer "

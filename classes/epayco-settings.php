@@ -12,10 +12,10 @@ return apply_filters(
         ),
         'title'            => array(
             'title'       => __('<span class="epayco-required">Título</span>', 'woo-epayco-gateway'),
-            'type'        => 'text',
+            'type'        => 'textarea',
             'description' => __('Corresponde al título que el usuario ve durante el Checkout.', 'woo-epayco-gateway'),
             'default'     => __('Checkout Davipay (Tarjetas de crédito,debito,efectivo)', 'woo-epayco-gateway'),
-            'desc_tip'    => true,
+            // 'desc_tip'    => true,
         ),
         'description'      => array(
             'title'       => __('<span class="epayco-required">Descripción</span>', 'woo-epayco-gateway'),
@@ -127,7 +127,7 @@ return apply_filters(
             'title'       => __('Habilitar envió de atributos a través de la URL de respuesta', 'woo-epayco-gateway'),
             'type' => 'checkbox',
             'label' => __('Habilitar el modo redirección con data', 'woo-epayco-gateway'),
-            'description' => __('Al habilitar esta opción puede exponer información sensible de sus clientes, el uso de esta opción es bajo su responsabilidad, conozca esta información en el siguiente  <a href="https://docs.epayco.co/payments/checkout#scroll-response-p" target="_blank">link.</a>', 'woo-epayco-gateway'),
+            'description' => __('Al habilitar esta opción puede exponer información sensible de sus clientes, el uso de esta opción es bajo su responsabilidad, conozca esta información en el siguiente  <a href="https://docs.davipay.com/docs/checkout-respuesta-y-confirmacion#p%C3%A1gina-de-respuesta-response" target="_blank">link.</a>', 'woo-epayco-gateway'),
             'default'     => 'no',
         ),
         'cron_data'     => array(

@@ -109,7 +109,7 @@ msgstr ""
 
 #: classes/class-wc-gateway-epayco.php:215
 msgid "Corresponde al título que el usuario ve durante el Checkout."
-msgstr ""
+msgstr "It corresponds to the title that the user sees during Checkout."
 
 #: classes/class-wc-gateway-epayco.php:216
 msgid "Checkout Davipay (Tarjetas de crédito,debito,efectivo)"
@@ -143,7 +143,7 @@ msgstr ""
 
 #: classes/class-wc-gateway-epayco.php:236
 msgid ""
-"LLave para firmar la información enviada y recibida de Davipay. Lo puede "
+"Llave para firmar la información enviada y recibida de Davipay. Lo puede "
 "encontrar en su panel de clientes en la opción configuración"
 msgstr ""
 
@@ -154,7 +154,7 @@ msgstr ""
 #: classes/class-wc-gateway-epayco.php:244
 #: classes/class-wc-gateway-epayco.php:252
 msgid ""
-"LLave para autenticar y consumir los servicios de Davipay, Proporcionado en "
+"Llave para autenticar y consumir los servicios de Davipay, Proporcionado en "
 "su panel de clientes en la opción configuración"
 msgstr ""
 

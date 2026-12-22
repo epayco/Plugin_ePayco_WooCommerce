@@ -754,6 +754,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     $this->log_security_event('Davipay callback rejected: missing valid order_id.', array(
                         'ref_payco' => $this->get_ipn_request_value($request_data, 'x_ref_payco', ''),
                     ));
+					 self::$logger->add($this->id, 'paso 1');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -764,6 +765,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     $this->log_security_event('Davipay callback rejected: order does not exist.', array(
                         'order_id' => $order_id,
                     ));
+					   self::$logger->add($this->id, 'paso 2');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -774,6 +776,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     $this->log_security_event('Davipay callback rejected: order uses a different payment method.', array(
                         'order_id' => $order_id,
                     ));
+				   self::$logger->add($this->id, 'paso 3');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -786,6 +789,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         $this->log_security_event('Davipay return rejected: missing or invalid order key.', array(
                             'order_id' => $order_id,
                         ));
+						   self::$logger->add($this->id, 'paso 4');
                         status_header(400);
                         echo 'invalid';
                         return;
@@ -814,19 +818,23 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     $this->log_security_event('Davipay callback rejected: missing ref_payco.', array(
                         'order_id' => $order_id,
                     ));
+					   self::$logger->add($this->id, 'paso 5');
                     status_header(400);
                     echo 'invalid';
                     return;
                 }
-
                 $jsonData = $isConfirmation ? $this->getTransactionFromApiflow($payco_reference) : $this->getRefPayco($payco_reference);
+                self::$logger->add($this->id, "respuesta Davipay: " . wp_json_encode(is_array($jsonData) ? $jsonData : []));
+
                 if (is_null($jsonData)) {
                     sleep(3);
                     $jsonData = $isConfirmation ? $this->getTransactionFromApiflow($payco_reference) : $this->getRefPayco($payco_reference);
+                    self::$logger->add($this->id, "respuesta Davipay: 2 " . wp_json_encode(is_array($jsonData) ? $jsonData : []));
                 }
      
                 if (!$jsonData) {
                     $this->log_security_event('Davipay callback rejected: payment failed or was cancelled.' . $jsonData);
+					   self::$logger->add($this->id, 'paso 6');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -843,6 +851,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         'order_id' => $order_id,
                         'x_ref_payco' => $payco_reference,
                     ));
+					   self::$logger->add($this->id, 'paso 7');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -876,7 +885,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         wp_safe_redirect($this->get_retry_or_received_url($order));
                         exit;
                     }
-
+					   self::$logger->add($this->id, 'paso 8');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -889,6 +898,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         'posted_state' => $posted_transaction_state,
                         'epayco_state' => $x_cod_transaction_state,
                     ));
+					   self::$logger->add($this->id, 'paso 9');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -903,6 +913,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         'order_id' => $order_id,
                         'x_ref_payco' => $x_ref_payco,
                     ));
+					   self::$logger->add($this->id, 'paso 10');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -915,6 +926,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         'applied_order_id' => $applied_order_id,
                         'x_ref_payco' => $x_ref_payco,
                     ));
+					   self::$logger->add($this->id, 'paso 11');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -942,6 +954,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         'signature_verified' => $signature_verified,
                         'validation' => $validation,
                     ));
+					   self::$logger->add($this->id, 'paso 12');
                     status_header(400);
                     echo 'invalid';
                     return;
@@ -997,6 +1010,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                         'reduce_stock_pending'    => $this->get_option('epayco_reduce_stock_pending'),
                     ]);
                 } else {
+					   self::$logger->add($this->id, 'paso 13');
                     self::$logger->add($this->id, "Attempt to process in final status for order {$order_id}, current status: {$current_state}");
                 }
 
@@ -1038,8 +1052,19 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         public function getTransactionFromApiflow($refPayco)
         {
             $tokenResponse = $this->epyacoBerarToken();
-            $bearerToken = ($tokenResponse && isset($tokenResponse['token'])) ? $tokenResponse['token'] : '';
+            self::$logger->add($this->id, 'token 1 ' . (is_array($tokenResponse) && ! empty($tokenResponse['token']) ? 'received' : 'missing'));
+            $bearerToken = is_array($tokenResponse) && isset($tokenResponse['token']) && is_string($tokenResponse['token'])
+                ? trim($tokenResponse['token'])
+                : '';
+            self::$logger->add($this->id, 'bearer token ' . ('' !== $bearerToken ? 'available' : 'missing'));
+            if ('' === $bearerToken) {
+                self::$logger->add($this->id, 'Apiflow transaction lookup skipped: no bearer token was returned by login.');
+                return false;
+            }
+
             $data = $this->requestApiflowTransaction($refPayco, $bearerToken);
+            self::$logger->add($this->id, 'data apiflow ' . (is_array($data) ? 'received' : 'unavailable'));
+
             if (false === $data) {
                 return false;
             }
@@ -1062,6 +1087,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         public function getTransactionStatus($refPayco, $token)
         {
             $data = $token ? $this->requestApiflowTransaction($refPayco, $token['token']) : false;
+            self::$logger->add($this->id, 'data getTransactionStatus ' . (is_array($data) ? 'received' : 'unavailable'));
             if (false === $data) {
                 return $this->getEpaycoStatusOrder('payment/transaction', array('referencePayco' => $refPayco), $token);
             }
@@ -1085,6 +1111,10 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
 
         private function requestApiflowTransaction($refPayco, $bearerToken)
         {
+            self::$logger->add($this->id, 'URL Apiflow consulta ' . $refPayco);
+            $endpoint = self::APIFLOW_TRANSACTIONS_URL . rawurlencode($refPayco);
+            self::$logger->add($this->id, 'endpoint consulta ' . wp_json_encode($endpoint));
+
             $response = wp_remote_get(
                 self::APIFLOW_TRANSACTIONS_URL . rawurlencode($refPayco),
                 array(
@@ -1097,16 +1127,44 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 )
             );
 
-            if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
-                self::$logger->add($this->id, 'Davipay transaction lookup failed for ref_payco ' . $refPayco);
+            if (is_wp_error($response)) {
+                self::$logger->add(
+                    $this->id,
+                    'Apiflow transaction lookup transport error for ref_payco ' . $refPayco
+                    . ' (error code: ' . sanitize_key((string) $response->get_error_code()) . ').'
+                );
+                return false;
+            }
+
+            $status_code = (int) wp_remote_retrieve_response_code($response);
+            if (200 !== $status_code) {
+                self::$logger->add($this->id, 'Apiflow transaction lookup returned HTTP ' . $status_code . ' for ref_payco ' . $refPayco . '.');
                 return false;
             }
 
             $body = json_decode(wp_remote_retrieve_body($response), true);
-            $data = is_array($body) && !empty($body['success']) && isset($body['data']) ? $body['data'] : null;
+            if (JSON_ERROR_NONE !== json_last_error()) {
+                self::$logger->add($this->id, 'Apiflow transaction lookup returned invalid JSON (error code: ' . json_last_error() . ') for ref_payco ' . $refPayco . '.');
+                return false;
+            }
 
-            if (!is_array($data) || !isset($data['status'], self::APIFLOW_STATE_CODES[$data['status']])) {
-                self::$logger->add($this->id, 'Davipay transaction lookup returned no usable state for ref_payco ' . $refPayco);
+            if (! is_array($body) || empty($body['success']) || ! isset($body['data']) || ! is_array($body['data'])) {
+                $success = is_array($body) && ! empty($body['success']);
+                self::$logger->add(
+                    $this->id,
+                    'Apiflow transaction lookup returned an unusable response (success: '
+                    . ($success ? 'true' : 'false') . ') for ref_payco ' . $refPayco . '.'
+                );
+                return false;
+            }
+
+            $data = $body['data'];
+            if (! isset($data['status'], self::APIFLOW_STATE_CODES[$data['status']])) {
+                self::$logger->add(
+                    $this->id,
+                    'Apiflow transaction lookup returned an unsupported transaction status for ref_payco '
+                    . $refPayco . '.'
+                );
                 return false;
             }
 
@@ -1595,7 +1653,6 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 }
 
                 $response = wp_remote_request($url, $args);
-
                 if (is_wp_error($response)) {
                     $error_message = $response->get_error_message();
                     self::$logger->add($this->id, "Error when making the call to the Davipay API: " . $error_message);
