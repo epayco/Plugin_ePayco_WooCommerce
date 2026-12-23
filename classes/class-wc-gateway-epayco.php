@@ -846,6 +846,8 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 $x_signature = trim($this->get_ipn_request_value($request_data, 'x_signature', ''));
                 $x_cod_transaction_state = $this->get_ipn_request_value($request_data, 'x_cod_transaction_state', 0, 'int');
                 $x_ref_payco = trim($this->get_ipn_request_value($request_data, 'x_ref_payco', ''));
+               
+                
                 if ($isConfirmation && $x_ref_payco !== $payco_reference) {
                     $this->log_security_event('Davipay callback rejected: consulted reference differs from posted reference.', array(
                         'order_id' => $order_id,

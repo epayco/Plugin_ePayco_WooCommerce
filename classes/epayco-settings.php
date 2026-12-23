@@ -34,7 +34,7 @@ return apply_filters(
         'epayco_secretkey' => array(
             'title'       => __('<span class="epayco-required">P_KEY</span>', 'woo-epayco-gateway'),
             'type'        => 'text',
-            'description' => __('LLave para firmar la información enviada y recibida de Davipay. Lo puede encontrar en su panel de clientes en la opción configuración', 'woo-epayco-gateway'),
+            'description' => __('Llave para firmar la información enviada y recibida de Davipay. Lo puede encontrar en su panel de clientes en la opción configuración', 'woo-epayco-gateway'),
             'default' => '',
             //'desc_tip' => true,
             'placeholder' => '',
@@ -42,7 +42,7 @@ return apply_filters(
         'epayco_publickey' => array(
             'title'       => __('<span class="epayco-required">PUBLIC_KEY</span>', 'woo-epayco-gateway'),
             'type'        => 'text',
-            'description' => __('LLave para autenticar y consumir los servicios de Davipay, Proporcionado en su panel de clientes en la opción configuración', 'woo-epayco-gateway'),
+            'description' => __('Llave para autenticar y consumir los servicios de Davipay, Proporcionado en su panel de clientes en la opción configuración', 'woo-epayco-gateway'),
             'default' => '',
             //'desc_tip' => true,
             'placeholder' => '',
@@ -50,7 +50,7 @@ return apply_filters(
         'epayco_privatekey' => array(
             'title'       => __('<span class="epayco-required">PRIVATE_KEY</span>', 'woo-epayco-gateway'),
             'type'        => 'text',
-            'description' => __('LLave para autenticar y consumir los servicios de Davipay, Proporcionado en su panel de clientes en la opción configuración', 'woo-epayco-gateway'),
+            'description' => __('Llave para autenticar y consumir los servicios de Davipay, Proporcionado en su panel de clientes en la opción configuración', 'woo-epayco-gateway'),
             'default' => '',
             //'desc_tip' => true,
             'placeholder' => '',
