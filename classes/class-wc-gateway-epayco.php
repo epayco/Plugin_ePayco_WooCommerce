@@ -1303,7 +1303,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         /**
          * @param $validationData
          */
-        function ePayco_successful_validation($validationData)
+            function ePayco_successful_validation($validationData)
         {
             $username = sanitize_text_field($validationData['epayco_publickey']);
             $password = sanitize_text_field($validationData['epayco_privatey']);
@@ -1312,20 +1312,26 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                     'Authorization' => 'Basic ' . base64_encode($username . ':' . $password),
                 ),
             ));
+			   self::$logger->add($this->id, "respuesta validacion llaves  " . wp_json_encode(is_array($response) ? $response : []));
             $data = json_decode(wp_remote_retrieve_body($response));
+			   self::$logger->add($this->id, "data response Davipay:  llaves " . wp_json_encode(is_array($data) ? $data : []));
             if ($data->token) {
                 $response = wp_remote_get("https://eks-rest-pagos-service.epayco.io/restpagos/validarllaves?public_key=" . trim($username));
+				   self::$logger->add($this->id, "respuesta validacion llaves  " . wp_json_encode(is_array($response) ? $response : []));
+				
 
-                if (is_wp_error($response)) {
-                    error_log('Davipay validation: ' . $response->get_error_message());
-                    if (class_exists('WC_Logger')) {
-                        $logger = wc_get_logger();
-                        $logger->info("checkout_error" . $response->get_error_message());
-                    }
-                    return wp_send_json("{success:false}");
-                }
+//                 if (is_wp_error($response)) {
+//                     error_log('Davipay validation: ' . $response->get_error_message());
+//                     if (class_exists('WC_Logger')) {
+//                         $logger = wc_get_logger();
+//                         $logger->info("checkout_error" . $response->get_error_message());
+//                     }
+//                     return wp_send_json("{success:false}");
+//                 }
 
                 $body = wp_remote_retrieve_body($response);
+				   self::$logger->add($this->id, "data response Davipay llaves: " . wp_json_encode(is_array($body) ? $body : []));
+				
                 return wp_send_json($body);
             } else {
                 if (class_exists('WC_Logger')) {
