@@ -9,9 +9,11 @@
  * Version: 9.0.2
  * Author: Davipay
  * Author URI: https://www.davipay.com/
- * Tested up to: 6.8.3
+ * Requires at least: 5.5
+ * Tested up to: 7.1
+ * Requires PHP: 7.4
  * WC requires at least: 8.4.0
- * WC tested up to: 10.2.1
+ * WC tested up to: 11.3
  * Text Domain: woo-epayco-gateway
  * Domain Path: /languages/
  * License: GNU General Public License v3.0
@@ -35,7 +37,7 @@ if ( ! defined( 'DAVIPAY_ROUTE_IMAGES_S3' ) ) {
     define( 'DAVIPAY_ROUTE_IMAGES_S3', 'http://multimedia.epayco.io/plugins-sdks/' );
 }
 if ( ! defined( 'CMS_ROUTE_IMAGES_S3' ) ) {
-    define( 'CMS_ROUTE_IMAGES_S3', 'https://cms.epayco.co/imagenes/' );
+    define( 'CMS_ROUTE_IMAGES_S3', 'https://cms-green.epayco.co/imagenes/' );
 }
 
 

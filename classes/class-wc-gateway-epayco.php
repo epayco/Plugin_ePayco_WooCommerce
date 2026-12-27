@@ -475,7 +475,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
             ]));
             echo sprintf(
                 '<script
-                    src="https://checkout.epayco.co/checkout-v2.js">
+                    src="https://checkout.epayco.co/checkout-green-v2.js">
                 </script>
                 <script>
                     const params = JSON.parse(atob("%s"));
@@ -508,7 +508,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         ',
                 $checkout
             );
-            wp_enqueue_script('epayco', 'https://checkout.epayco.co/checkout-v2.js', array(), '8.4.7', null);
+            wp_enqueue_script('epayco', 'https://checkout.epayco.co/checkout-green-v2.js', array(), '8.4.7', null);
             return '<form  method="post" id="appGateway">
 		        </form>';
         }
@@ -1120,7 +1120,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         public function getRefPayco($refPayco)
         {
 
-            $url = 'https://secure.epayco.co/validation/v1/reference/' . rawurlencode($refPayco);
+            $url = 'https://secure-green.payco.co/validation/v1/reference/' . rawurlencode($refPayco);
             $response = wp_remote_get($url);
 
             if (is_wp_error($response)) {
@@ -1140,7 +1140,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 $jsonNewData = @json_decode($bodySecondrequest, true);
                 $validationData = [];
                 if (isset($jsonNewData)) {
-                    $responseDataDetail = wp_remote_get('https://cms.epayco.co/transaction/' . $jsonNewData['ePaycoID']);
+                    $responseDataDetail = wp_remote_get('https://cms-green.epayco.co/transaction/' . $jsonNewData['ePaycoID']);
                     if (is_wp_error($responseDataDetail)) {
                         self::$logger->add($this->id, $responseDataDetail->get_error_message());
                         return false;
@@ -1250,33 +1250,81 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         {
             $username = sanitize_text_field($validationData['epayco_publickey']);
             $password = sanitize_text_field($validationData['epayco_privatey']);
-            $response = wp_remote_post('https://apify.epayco.co/login', array(
+
+            if ('' === $username || '' === $password) {
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                ));
+            }
+
+            $response = wp_remote_post('https://apify-green.epayco.co/login', array(
                 'headers' => array(
                     'Authorization' => 'Basic ' . base64_encode($username . ':' . $password),
+                    'Accept' => 'application/json',
                 ),
+                'timeout' => 15,
             ));
-            $data = json_decode(wp_remote_retrieve_body($response));
-            if ($data->token) {
-                $response = wp_remote_get("https://secure.payco.co/restpagos/validarllaves?public_key=" . trim($username));
 
-                if (is_wp_error($response)) {
-                    error_log('Davipay validation: ' . $response->get_error_message());
-                    if (class_exists('WC_Logger')) {
-                        $logger = wc_get_logger();
-                        $logger->info("checkout_error" . $response->get_error_message());
-                    }
-                    return wp_send_json("{success:false}");
-                }
-
-                $body = wp_remote_retrieve_body($response);
-                return wp_send_json($body);
-            } else {
+            if (is_wp_error($response)) {
                 if (class_exists('WC_Logger')) {
-                    $logger = wc_get_logger();
-                    $logger->info("checkout_error" . json_encode($data));
+                    wc_get_logger()->info('Davipay key validation: connection error', array('source' => $this->id));
                 }
-                return wp_send_json("{success:false}");
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                    'connection_error' => true,
+                ));
             }
+
+            $status_code = (int) wp_remote_retrieve_response_code($response);
+            $body = json_decode(wp_remote_retrieve_body($response), true);
+
+            if (200 !== $status_code || !is_array($body)) {
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                    'connection_error' => true,
+                ));
+            }
+
+            if (empty($body['token']) || !is_string($body['token'])) {
+                return wp_send_json(array(
+                    'success' => false,
+                    'comercio_estado' => true,
+                    'comercio_restringido' => false,
+                ));
+            }
+
+            $payload = $this->decodeApifyTokenPayload($body['token']);
+            $inactive = isset($payload['ina']) && 1 === (int) $payload['ina'];
+            $restricted = isset($payload['res']) && 1 === (int) $payload['res'];
+
+            return wp_send_json(array(
+                'success' => true,
+                'comercio_estado' => !$inactive,
+                'comercio_restringido' => $restricted,
+            ));
+        }
+
+        private function decodeApifyTokenPayload($token)
+        {
+            $parts = explode('.', $token);
+            if (3 !== count($parts) || '' === $parts[1]) {
+                return array();
+            }
+
+            $encoded = strtr($parts[1], '-_', '+/');
+            $padding = strlen($encoded) % 4;
+            if (0 < $padding) {
+                $encoded .= str_repeat('=', 4 - $padding);
+            }
+
+            $payload = json_decode(base64_decode($encoded), true);
+            return is_array($payload) ? $payload : array();
         }
 
         function string_sanitize($string, $force_lowercase = true, $anal = false)
@@ -1566,7 +1614,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         public function epayco_realizar_llamada_api($path, $data, $headers, $method = 'POST')
         {
             try {
-                $url = 'https://apify.epayco.co/' . $path;
+                $url = 'https://apify-green.epayco.co/' . $path;
 
                 $body = '';
                 if (is_array($data) && !empty($data)) {
