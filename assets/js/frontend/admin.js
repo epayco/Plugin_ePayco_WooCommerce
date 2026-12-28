@@ -10,6 +10,8 @@
             keysValidDesc: "Las llaves API fueron verificadas exitosamente.<br>Ya puedes usar Davipay con normalidad.",
             inactiveTitle: "Comercio inactivo.",
             contactSupport: "¡Por favor contacte con soporte!",
+            invalidKeysTitle: "Llaves de comercio inválidas",
+            invalidKeysDesc: "La Public Key o Private Key ingresada no es válida.",
             internalErrTitle: "¡Oups!, se procesó un error interno.",
             configureTitle: "Por favor, configure las credenciales",
             configureDesc: "Ingrese su Public Key y Private Key."
@@ -19,6 +21,8 @@
             keysValidDesc: "The API keys were successfully verified.<br>You can now use Davipay normally.",
             inactiveTitle: "Inactive merchant.",
             contactSupport: "Please contact support!",
+            invalidKeysTitle: "Invalid merchant keys",
+            invalidKeysDesc: "The entered Public Key or Private Key is not valid.",
             internalErrTitle: "Oops! An internal error occurred.",
             configureTitle: "Please configure your credentials",
             configureDesc: "Enter your Public Key and Private Key."
@@ -57,7 +61,7 @@
                     processData: false,
                     success: function(response) {
                         try {
-                            const data = JSON.parse(response);
+                            const data = typeof response === "string" ? JSON.parse(response) : response;
                             if (data.success) {
                                 if (data.comercio_estado) {
                                     updateEpaycoModal(
@@ -73,11 +77,19 @@
                                     );
                                 }
                             } else {
-                                updateEpaycoModal(
-                                    url_davipay_s3 + "admin/credentials/logos/warning/logo-credentials-warning.png",
-                                    t.internalErrTitle,
-                                    t.contactSupport
-                                );
+                                if (data.connection_error) {
+                                    updateEpaycoModal(
+                                        url_davipay_s3 + "admin/credentials/logos/warning/logo-credentials-warning.png",
+                                        t.internalErrTitle,
+                                        t.contactSupport
+                                    );
+                                } else {
+                                    updateEpaycoModal(
+                                        url_davipay_s3 + "admin/credentials/logos/warning/logo-credentials-warning.png",
+                                        t.invalidKeysTitle,
+                                        t.invalidKeysDesc
+                                    );
+                                }
                             }
                             loader.style.display = "none";
                             modalContent.style.display = "block";
@@ -90,6 +102,15 @@
                             modalContent.style.display = "block";
                             loader.style.display = "none";
                         }
+                    },
+                    error: function() {
+                        updateEpaycoModal(
+                            url_davipay_s3 + "admin/credentials/logos/warning/logo-credentials-warning.png",
+                            t.internalErrTitle,
+                            t.contactSupport
+                        );
+                        loader.style.display = "none";
+                        modalContent.style.display = "block";
                     }
                 });
             } else {
