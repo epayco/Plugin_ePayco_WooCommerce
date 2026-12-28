@@ -475,7 +475,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
             ]));
             echo sprintf(
                 '<script
-                    src="https://checkout.epayco.co/checkout-green-v2.js">
+                    src="https://checkout.epayco.co/checkout-v2.js">
                 </script>
                 <script>
                     const params = JSON.parse(atob("%s"));
@@ -508,7 +508,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         ',
                 $checkout
             );
-            wp_enqueue_script('epayco', 'https://checkout.epayco.co/checkout-green-v2.js', array(), '8.4.7', null);
+            wp_enqueue_script('epayco', 'https://checkout.epayco.co/checkout-v2.js', array(), '8.4.7', null);
             return '<form  method="post" id="appGateway">
 		        </form>';
         }
@@ -1120,7 +1120,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         public function getRefPayco($refPayco)
         {
 
-            $url = 'https://secure-green.payco.co/validation/v1/reference/' . rawurlencode($refPayco);
+            $url = 'https://secure.epayco.co/validation/v1/reference/' . rawurlencode($refPayco);
             $response = wp_remote_get($url);
 
             if (is_wp_error($response)) {
@@ -1140,7 +1140,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 $jsonNewData = @json_decode($bodySecondrequest, true);
                 $validationData = [];
                 if (isset($jsonNewData)) {
-                    $responseDataDetail = wp_remote_get('https://cms-green.epayco.co/transaction/' . $jsonNewData['ePaycoID']);
+                    $responseDataDetail = wp_remote_get('https://cms.epayco.co/transaction/' . $jsonNewData['ePaycoID']);
                     if (is_wp_error($responseDataDetail)) {
                         self::$logger->add($this->id, $responseDataDetail->get_error_message());
                         return false;
@@ -1259,7 +1259,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
                 ));
             }
 
-            $response = wp_remote_post('https://apify-green.epayco.co/login', array(
+            $response = wp_remote_post('https://apify.epayco.co/login', array(
                 'headers' => array(
                     'Authorization' => 'Basic ' . base64_encode($username . ':' . $password),
                     'Accept' => 'application/json',
@@ -1614,7 +1614,7 @@ class WC_Gateway_Epayco extends WC_Payment_Gateway
         public function epayco_realizar_llamada_api($path, $data, $headers, $method = 'POST')
         {
             try {
-                $url = 'https://apify-green.epayco.co/' . $path;
+                $url = 'https://apify.epayco.co/' . $path;
 
                 $body = '';
                 if (is_array($data) && !empty($data)) {
