@@ -6,7 +6,7 @@
  *
  * Plugin Name: WooCommerce Davipay Gateway
  * Description: Plugin Davipay Gateway for WooCommerce.
- * Version: 9.0.2
+ * Version: 9.0.3
  * Author: Davipay
  * Author URI: https://www.davipay.com/
  * Requires at least: 5.5
@@ -20,7 +20,7 @@
  * License URI: http://www.gnu.org/licenses/gpl-3.0.html
  */
 
-define( 'EPAYCO_WOOCOMMERCE_VERSION', '9.0.2' );
+define( 'EPAYCO_WOOCOMMERCE_VERSION', '9.0.3' );
 define( 'EPAYCO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 if ( ! defined( 'EPAYCO_PLUGIN_PATH' ) ) {
 	define( 'EPAYCO_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
